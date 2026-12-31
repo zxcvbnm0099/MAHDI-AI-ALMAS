@@ -13,6 +13,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -152,7 +153,10 @@ internal fun FloatingBubbleSettingsPage(
                         )
                     }
                     TextButton(onClick = {
-                        if (FloatingBubbleManager.start(context)) {
+                        if (!Settings.canDrawOverlays(context)) {
+                            FloatingBubbleManager.openOverlaySettings(context)
+                            Toast.makeText(context, L.settings.bubble.overlayRequired, Toast.LENGTH_SHORT).show()
+                        } else if (FloatingBubbleManager.start(context)) {
                             context.findActivity()?.moveTaskToBack(true)
                         }
                     }) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -109,14 +110,18 @@ fun FloatingBubbleContent(
                             )
                         )
                     )
-                    .clickable {
-                        coroutineScope.launch {
-                            isPressed = true
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            delay(60)
-                            isPressed = false
-                            onClick()
-                        }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = {
+                                coroutineScope.launch {
+                                    isPressed = true
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    delay(60)
+                                    isPressed = false
+                                    onClick()
+                                }
+                            }
+                        )
                     }
                     .pointerInput(Unit) {
                         detectDragGestures(
@@ -154,7 +159,7 @@ fun FloatingBubbleContent(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = (-2).dp, y = 2.dp)
-                    .size(22.dp)
+                    .size(24.dp)
                     .shadow(4.dp, CircleShape)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error)
@@ -167,7 +172,7 @@ fun FloatingBubbleContent(
             ) {
                 Text(
                     text = "❌",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onError
                 )
             }

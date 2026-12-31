@@ -4,8 +4,10 @@ import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.service.BackgroundRecovery
 import ai.antigem.theme.GeminiTheme
 import android.app.AppOpsManager
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.provider.Settings
@@ -21,19 +23,21 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
     private const val TAG = "FloatingBubble"
     private const val BUBBLE_DP = 58
+
+    private data class ScreenSize(val width: Int, val height: Int)
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
@@ -47,16 +51,32 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
     private var bubbleView: ComposeView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var watchJob: Job? = null
+    private var saveJob: Job? = null
+    private var overlayWatchStarted = false
+    private var callbacksRegistered = false
+    private var bubbleX = 0f
+    private var bubbleY = 0f
 
     private val mainForeground = MutableStateFlow(false)
     private val activityOpen = MutableStateFlow(false)
     private val manualShow = MutableStateFlow(false)
     private val refresh = MutableStateFlow(0)
 
+    private val componentCallbacks = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            reposition()
+            refresh.update { it + 1 }
+        }
+
+        override fun onLowMemory() = Unit
+    }
+
     fun attach(context: Context) {
         val a = context.applicationContext
         app = a
         windowManager = a.getSystemService(WindowManager::class.java)
+        registerCallbacks(a)
+        registerOverlayWatch(a)
         if (watchJob != null) return
         preferences = runCatching { AuthPreferences(a) }.getOrNull()
         if (lifecycleRegistry.currentState == Lifecycle.State.INITIALIZED) {
@@ -79,33 +99,27 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
                 on && (automatic || manual) && !main && !floating &&
                     Settings.canDrawOverlays(a) && !BackgroundRecovery.hasExited(a)
             }.combine(refresh) { wanted, _ -> wanted }
-                .distinctUntilChanged()
                 .collect { wanted ->
                     if (wanted) show() else hide()
                 }
-        }
-        try {
-            a.getSystemService(AppOpsManager::class.java)?.startWatchingMode(
-                AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW,
-                a.packageName
-            ) { _, _ -> refresh.update { it + 1 } }
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Could not observe overlay permission", e)
         }
     }
 
     fun setMainAppForeground(visible: Boolean) {
         mainForeground.value = visible
+        if (visible) manualShow.value = false
     }
 
     fun setActivityOpen(open: Boolean) {
         activityOpen.value = open
+        if (open) manualShow.value = false
     }
 
     fun start(context: Context): Boolean {
         attach(context)
+        if (preferences == null) return false
         manualShow.value = true
-        scope.launch { preferences?.saveFloatingBubbleEnabled(true) }
+        savePreference(true)
         return Settings.canDrawOverlays(context)
     }
 
@@ -114,7 +128,7 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
             manualShow.value = false
             hide()
         }
-        scope.launch { preferences?.saveFloatingBubbleEnabled(on) }
+        savePreference(on)
     }
 
     fun close() {
@@ -126,6 +140,12 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
         hide()
         watchJob?.cancel()
         watchJob = null
+        app?.let { a ->
+            if (callbacksRegistered) {
+                a.unregisterComponentCallbacks(componentCallbacks)
+                callbacksRegistered = false
+            }
+        }
     }
 
     fun openOverlaySettings(context: Context) {
@@ -145,11 +165,40 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
         }
     }
 
+    private fun savePreference(on: Boolean) {
+        saveJob?.cancel()
+        saveJob = scope.launch { preferences?.saveFloatingBubbleEnabled(on) }
+    }
+
+    private fun registerCallbacks(context: Context) {
+        if (callbacksRegistered) return
+        context.registerComponentCallbacks(componentCallbacks)
+        callbacksRegistered = true
+    }
+
+    private fun registerOverlayWatch(context: Context) {
+        if (overlayWatchStarted) return
+        try {
+            val ops = context.getSystemService(AppOpsManager::class.java) ?: return
+            ops.startWatchingMode(
+                AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW,
+                context.packageName
+            ) { _, _ -> refresh.update { it + 1 } }
+            overlayWatchStarted = true
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not observe overlay permission", e)
+        }
+    }
+
     private fun show() {
         val a = app ?: return
         val wm = windowManager ?: return
         if (bubbleView != null || !Settings.canDrawOverlays(a) || BackgroundRecovery.hasExited(a)) return
+        val screen = screenSize(a)
         val size = bubbleSizePx(a)
+        val density = a.resources.displayMetrics.density
+        bubbleX = (screen.width - size - (24 * density)).coerceAtLeast(0f)
+        bubbleY = (screen.height / 3f).coerceAtLeast(0f)
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -167,9 +216,8 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            val metrics = a.resources.displayMetrics
-            x = (metrics.widthPixels - size - (24 * metrics.density).toInt()).coerceAtLeast(0)
-            y = (metrics.heightPixels / 3).coerceAtLeast(0)
+            x = bubbleX.roundToInt()
+            y = bubbleY.roundToInt()
             title = "MAHDI AI ALMAS floating bubble"
         }
         val v = ComposeView(a).apply {
@@ -201,11 +249,13 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
     }
 
     private fun hide() {
-        val v = bubbleView ?: return
+        val v = bubbleView
         bubbleView = null
         bubbleParams = null
-        runCatching { windowManager?.removeView(v) }
-        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
+        if (v != null) runCatching { windowManager?.removeView(v) }
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED) &&
+            lifecycleRegistry.currentState != Lifecycle.State.DESTROYED
+        ) {
             lifecycleRegistry.currentState = Lifecycle.State.CREATED
         }
     }
@@ -214,10 +264,12 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
         val a = app ?: return
         val v = bubbleView ?: return
         val p = bubbleParams ?: return
-        val metrics = a.resources.displayMetrics
+        val screen = screenSize(a)
         val size = bubbleSizePx(a)
-        p.x = (p.x + dx.toInt()).coerceIn(0, maxOf(0, metrics.widthPixels - size))
-        p.y = (p.y + dy.toInt()).coerceIn(0, maxOf(0, metrics.heightPixels - size))
+        bubbleX = (bubbleX + dx).coerceIn(0f, maxX(screen, size))
+        bubbleY = (bubbleY + dy).coerceIn(0f, maxY(screen, size))
+        p.x = bubbleX.roundToInt()
+        p.y = bubbleY.roundToInt()
         runCatching { windowManager?.updateViewLayout(v, p) }
     }
 
@@ -225,15 +277,32 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
         val a = app ?: return
         val v = bubbleView ?: return
         val p = bubbleParams ?: return
-        val metrics = a.resources.displayMetrics
+        val screen = screenSize(a)
         val size = bubbleSizePx(a)
-        val margin = (12 * metrics.density).toInt()
-        p.x = if (p.x + size / 2 < metrics.widthPixels / 2) {
-            margin
+        val margin = (12 * a.resources.displayMetrics.density).toInt()
+        bubbleX = if (bubbleX + size / 2f < screen.width / 2f) {
+            margin.toFloat()
         } else {
-            (metrics.widthPixels - size - margin).coerceAtLeast(0)
+            (screen.width - size - margin).toFloat().coerceAtLeast(0f)
         }
-        p.y = p.y.coerceIn(0, maxOf(0, metrics.heightPixels - size))
+        bubbleY = bubbleY.coerceIn(0f, maxY(screen, size))
+        p.x = bubbleX.roundToInt()
+        p.y = bubbleY.roundToInt()
+        runCatching { windowManager?.updateViewLayout(v, p) }
+    }
+
+    private fun reposition() {
+        val a = app ?: return
+        val v = bubbleView ?: return
+        val p = bubbleParams ?: return
+        val screen = screenSize(a)
+        val size = bubbleSizePx(a)
+        bubbleX = bubbleX.coerceIn(0f, maxX(screen, size))
+        bubbleY = bubbleY.coerceIn(0f, maxY(screen, size))
+        p.width = size
+        p.height = size
+        p.x = bubbleX.roundToInt()
+        p.y = bubbleY.roundToInt()
         runCatching { windowManager?.updateViewLayout(v, p) }
     }
 
@@ -245,11 +314,32 @@ object FloatingBubbleManager : LifecycleOwner, SavedStateRegistryOwner {
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
         }
-        runCatching { a.startActivity(intent) }
-            .onFailure { Log.w(TAG, "Could not open floating chat", it) }
+        val result = runCatching { a.startActivity(intent) }
+        if (result.isFailure) {
+            Log.w(TAG, "Could not open floating chat", result.exceptionOrNull())
+            return
+        }
+        activityOpen.value = true
+        manualShow.value = false
         hide()
+    }
+
+    private fun screenSize(context: Context): ScreenSize {
+        val wm = windowManager
+        if (Build.VERSION.SDK_INT >= 30 && wm != null) {
+            val bounds = runCatching { wm.maximumWindowMetrics.bounds }.getOrNull()
+            if (bounds != null) return ScreenSize(bounds.width(), bounds.height())
+        }
+        val metrics = context.resources.displayMetrics
+        return ScreenSize(metrics.widthPixels, metrics.heightPixels)
     }
 
     private fun bubbleSizePx(context: Context): Int =
         (BUBBLE_DP * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+
+    private fun maxX(screen: ScreenSize, size: Int): Float =
+        (screen.width - size).coerceAtLeast(0).toFloat()
+
+    private fun maxY(screen: ScreenSize, size: Int): Float =
+        (screen.height - size).coerceAtLeast(0).toFloat()
 }
