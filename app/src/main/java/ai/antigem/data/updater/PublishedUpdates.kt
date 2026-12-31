@@ -24,8 +24,6 @@ import okhttp3.Request
 private val FEEDS = listOf(
     "https://raw.githubusercontent.com/zxcvbnm0099/MAHDI-AI-ALMAS/main/update.json",
     "https://cdn.jsdelivr.net/gh/zxcvbnm0099/MAHDI-AI-ALMAS@main/update.json",
-    "https://raw.githubusercontent.com/m777m44/MAHDI-AI-ALMAS/main/update.json",
-    "https://cdn.jsdelivr.net/gh/m777m44/MAHDI-AI-ALMAS@main/update.json",
 )
 private const val PERMANENT_APK_URL = "https://github.com/zxcvbnm0099/MAHDI-AI-ALMAS/releases/latest/download/mahdi-ai-almas.apk"
 private const val RELEASES_LATEST = "https://github.com/zxcvbnm0099/MAHDI-AI-ALMAS/releases/latest/download"

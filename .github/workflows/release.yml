@@ -127,6 +127,9 @@ jobs:
           ./scripts/build_all_apks.sh --release --x86_64 "${identity[@]}"
           zip -j "output/AntiGem-${RELEASE_TAG}-x86_64-mapping.zip" "$mapping"
 
+          cp "output/AntiGem-v${RELEASE_TAG#v}.apk" "output/mahdi-ai-almas.apk"
+          python3 scripts/generate_mahdi_update.py --apk output/mahdi-ai-almas.apk --output output/update.json --repo "$GITHUB_REPOSITORY"
+
       - name: Remove Keystore
         if: always()
         run: rm -f app/release.jks
@@ -166,7 +169,7 @@ jobs:
             tree="$RUNNER_TEMP/publication-$attempt"
             git worktree add --detach "$tree" FETCH_HEAD
             python3 scripts/publish_updates.py "$tree"
-            git -C "$tree" add published.json CHANGELOG.md app-guide
+            git -C "$tree" add published.json CHANGELOG.md app-guide update.json
             if git -C "$tree" diff --cached --quiet; then echo "Already up to date"; exit 0; fi
             git -C "$tree" commit -m "Publish update feed, changelog and app guide for ${RELEASE_TAG}"
             if git -C "$tree" push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then exit 0; fi

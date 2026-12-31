@@ -42,6 +42,10 @@ sh gradlew :app:assembleRelease \
 
 The signed release APK is written to `app/build/outputs/apk/release/` and copied to `output/MAHDI-AI-ALMAS-v2.0.0-MAHDI-ALMAS.apk`.
 
+## Update manifest
+
+`scripts/publish_mahdi.sh` generates `update.json` from the real `output/mahdi-ai-almas.apk` and `version.json` without changing any remote repository. Publishing assets requires both `--publish` and `MAHDI_PUBLISH_CONFIRM=YES`; the script never creates a repository or pushes a branch. Commit the generated `update.json` through a pull request.
+
 ## Verify
 
 ```bash

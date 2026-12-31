@@ -15,6 +15,7 @@ import time
 
 from publish_app_guide import FILES, write_index
 from release_version import release
+from generate_mahdi_update import ASSET_NAME, build_manifest, sha256
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +88,29 @@ def verify_upload(block, channel, repository, expected):
     raise RuntimeError("Could not confirm all release APKs. Keeping the previous update feed.")
 
 
+def verify_mahdi_upload(block, repository, apk):
+    expected_size = apk.stat().st_size
+    expected_digest = sha256(apk)
+    endpoint = f"repos/{repository}/releases/tags/v{block['version_name']}"
+    for delay in (0, 2, 4, 8, 16, 30):
+        time.sleep(delay)
+        try:
+            metadata = json.loads(subprocess.check_output(["gh", "api", endpoint], timeout=30))
+            matches = [a for a in metadata.get("assets", []) if a.get("name") == ASSET_NAME]
+            if len(matches) != 1:
+                raise ValueError(f"Expected one release asset named {ASSET_NAME}")
+            asset = matches[0]
+            size = asset.get("size")
+            digest = asset.get("digest") or ""
+            if (asset.get("state") != "uploaded" or type(size) is not int or size != expected_size
+                    or digest != f"sha256:{expected_digest}"):
+                raise ValueError(f"Published {ASSET_NAME} size or checksum differs from this build")
+            return
+        except (ValueError, subprocess.SubprocessError) as error:
+            print(f"{endpoint}: {error}", file=sys.stderr)
+    raise RuntimeError(f"Could not confirm {ASSET_NAME}. Keeping the previous update manifest.")
+
+
 def merge(feed, channel, entry):
     """Return None when another run has already published a newer release of this channel."""
     current = feed if channel == "stable" else feed.get(channel)
@@ -116,6 +140,14 @@ def publish(target):
     if result is None:
         print(f"Keeping the newer {channel} release already on the branch.")
         return
+
+    mahdi_apk = ROOT / "output" / ASSET_NAME
+    repository = os.environ["GITHUB_REPOSITORY"]
+    verify_mahdi_upload(block, repository, mahdi_apk)
+    manifest = build_manifest(mahdi_apk, repository, block)
+    (target / "update.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
     path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     # A later release of another channel already includes this commit in its history.

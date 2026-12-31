@@ -26,6 +26,13 @@ def metadata(version):
                 "digest": "sha256:" + hashlib.sha256(name.encode()).hexdigest(),
             }
             for name in updates.apk_names(version)
+        ] + [
+            {
+                "name": updates.ASSET_NAME,
+                "size": len(updates.ASSET_NAME),
+                "state": "uploaded",
+                "digest": "sha256:" + hashlib.sha256(updates.ASSET_NAME.encode()).hexdigest(),
+            }
         ],
     }
 
@@ -117,6 +124,7 @@ class PublishUpdatesTest(unittest.TestCase):
             (root / "output").mkdir()
             for name in updates.apk_names(version):
                 (root / "output" / name).write_bytes(name.encode())
+            (root / "output" / updates.ASSET_NAME).write_bytes(updates.ASSET_NAME.encode())
             (root / "CHANGELOG.md").write_text("New changelog")
             for name in updates.FILES:
                 path = root / "app-guide" / "beta" / name
@@ -127,7 +135,7 @@ class PublishUpdatesTest(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     updates.publish(target)
                 self.assertEqual((target / "published.json").read_text(), original)
-                gh.side_effect = [json.dumps(stale), json.dumps(data)]
+                gh.side_effect = [json.dumps(stale), json.dumps(data), json.dumps(data)]
                 updates.publish(target)
                 gh.assert_called_with(["gh", "api", "repos/example/app/releases/tags/v" + version], timeout=30)
             published = updates.read(target / "published.json")
