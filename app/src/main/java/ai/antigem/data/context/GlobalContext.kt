@@ -37,6 +37,12 @@ object GlobalContext {
         val forJarvis: Boolean = false
     )
 
+    internal const val MAX_ENTRY_TITLE_LENGTH = PromptVariables.MAX_VALUE_LENGTH
+    internal const val MAX_ENTRY_TEXT_LENGTH = PromptVariables.MAX_TEMPLATE_CHARS
+
+    internal fun isEntryValid(entry: Entry): Boolean =
+        entry.title.length <= MAX_ENTRY_TITLE_LENGTH && entry.text.length <= MAX_ENTRY_TEXT_LENGTH
+
     private const val MAX_REMEMBERED_CHATS = 600
     /** Kept instead of a fingerprint for a chat whose first prompt was undone: its next message is a first message again. */
     private const val RESTARTED = "restart"
@@ -88,11 +94,19 @@ object GlobalContext {
         sp?.edit()?.putBoolean("builtin_enabled", on)?.apply()
     }
 
-    fun upsert(entry: Entry) {
+    fun upsert(entry: Entry): Boolean {
+        if (!isEntryValid(entry)) return false
         val list = _entries.value.toMutableList()
         val i = list.indexOfFirst { it.id == entry.id }
         if (i >= 0) list[i] = entry else list += entry
         saveEntries(list)
+        return true
+    }
+
+    fun setEnabled(id: String, enabled: Boolean) {
+        val list = _entries.value
+        if (list.none { it.id == id }) return
+        saveEntries(list.map { if (it.id == id) it.copy(enabled = enabled) else it })
     }
 
     fun delete(id: String) = saveEntries(_entries.value.filter { it.id != id })
@@ -178,7 +192,7 @@ object GlobalContext {
 
     // ------------------------------------------------------------------ what goes where
 
-    private fun active(): List<Entry> = _entries.value.filter { it.enabled && it.text.isNotBlank() }
+    private fun active(): List<Entry> = _entries.value.filter { it.enabled && it.text.isNotBlank() && isEntryValid(it) }
 
     private fun entriesBlock(list: List<Entry>): String = list.joinToString("\n\n") { e ->
         (if (e.title.isNotBlank()) "### ${e.title.trim()}\n" else "") + e.text.trim()

@@ -167,7 +167,7 @@ fun GlobalContextScreen() {
         }
         Spacer(Modifier.height(12.dp))
         entries.forEach { e ->
-            EntryCard(e, onToggle = { GlobalContext.upsert(e.copy(enabled = it)) }, onClick = { editing = e })
+            EntryCard(e, onToggle = { GlobalContext.setEnabled(e.id, it) }, onClick = { editing = e })
             Spacer(Modifier.height(8.dp))
         }
         Spacer(Modifier.height(24.dp))
@@ -177,7 +177,7 @@ fun GlobalContextScreen() {
         EntryEditor(
             entry = e,
             isNew = entries.none { it.id == e.id },
-            onSave = { GlobalContext.upsert(it); editing = null },
+            onSave = { if (GlobalContext.upsert(it)) editing = null },
             onDelete = { GlobalContext.delete(e.id); editing = null },
             onDismiss = { editing = null }
         )
@@ -186,6 +186,7 @@ fun GlobalContextScreen() {
 
 @Composable
 private fun EntryCard(e: GlobalContext.Entry, onToggle: (Boolean) -> Unit, onClick: () -> Unit) {
+    val valid = GlobalContext.isEntryValid(e)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
@@ -199,6 +200,10 @@ private fun EntryCard(e: GlobalContext.Entry, onToggle: (Boolean) -> Unit, onCli
                     e.text.trim(), fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (!valid) Text(
+                    L.settings.globalContext.invalidEntry, fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.error
+                )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Chip(if (e.everyMessage) L.settings.globalContext.everyMessage else L.settings.globalContext.firstMessage, highlight = e.everyMessage)
@@ -206,7 +211,10 @@ private fun EntryCard(e: GlobalContext.Entry, onToggle: (Boolean) -> Unit, onCli
                 }
             }
             // the card itself opens the entry: TalkBack names the switch after it
-            Switch(checked = e.enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = e.title.ifBlank { L.common.untitled } })
+            Switch(
+                checked = e.enabled, onCheckedChange = onToggle,
+                modifier = Modifier.semantics { contentDescription = e.title.ifBlank { L.common.untitled } }
+            )
         }
     }
 }
@@ -237,6 +245,8 @@ private fun EntryEditor(
     var forJarvis by remember { mutableStateOf(entry.forJarvis) }
     var confirmDelete by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val titleTooLong = title.text.length > GlobalContext.MAX_ENTRY_TITLE_LENGTH
+    val textTooLong = text.text.length > GlobalContext.MAX_ENTRY_TEXT_LENGTH
 
     val closeEditor = ai.antigem.ui.settings.agents.rememberEditorClose(
         title.text != entry.title || text.text != entry.text || everyMessage != entry.everyMessage || forJarvis != entry.forJarvis,
@@ -252,6 +262,10 @@ private fun EntryEditor(
                 OutlinedTextField(
                     value = title, onValueChange = { title = it }, singleLine = true,
                     label = { Text(L.settings.globalContext.title) }, placeholder = { Text(L.settings.globalContext.eGLanguage) },
+                    isError = titleTooLong,
+                    supportingText = {
+                        if (titleTooLong) Text(L.settings.globalContext.titleTooLong(GlobalContext.MAX_ENTRY_TITLE_LENGTH))
+                    },
                     modifier = Modifier.fillMaxWidth().focusRequester(titleFocus)
                         .onFocusChanged { if (it.isFocused) editingTitle = true }
                 )
@@ -259,6 +273,10 @@ private fun EntryEditor(
                 OutlinedTextField(
                     value = text, onValueChange = { text = it },
                     label = { Text(L.settings.globalContext.whatTheAgentShouldKnowOr) },
+                    isError = textTooLong,
+                    supportingText = {
+                        if (textTooLong) Text(L.settings.globalContext.textTooLong(GlobalContext.MAX_ENTRY_TEXT_LENGTH))
+                    },
                     minLines = 5, maxLines = 12,
                     modifier = Modifier.fillMaxWidth().focusRequester(textFocus)
                         .onFocusChanged { if (it.isFocused) editingTitle = false }
@@ -299,7 +317,7 @@ private fun EntryEditor(
         },
         confirmButton = {
             Button(
-                enabled = text.text.isNotBlank(),
+                enabled = text.text.isNotBlank() && !titleTooLong && !textTooLong,
                 onClick = { onSave(entry.copy(title = title.text.trim(), text = text.text.trim(), everyMessage = everyMessage, forJarvis = forJarvis)) }
             ) { Text(L.common.save) }
         },

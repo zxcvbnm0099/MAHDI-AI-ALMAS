@@ -28,6 +28,55 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.theme.ClaudeTerracotta
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.net.URLEncoder
+import org.json.JSONObject
+import kotlin.coroutines.resume
+
+private const val SYSTEM_PROMPT_TIMEOUT_MS = 10_000L
+
+private suspend fun fetchServerSystemPrompt(
+    bridgeBase: String,
+    conversationId: String?,
+    workspaceDir: String?
+): String? {
+    val request = runCatching {
+        val conversationParam = URLEncoder.encode(conversationId ?: "active", "UTF-8")
+        val workspaceParam = URLEncoder.encode(workspaceDir.orEmpty(), "UTF-8")
+        Request.Builder()
+            .url("$bridgeBase/api/system-prompt?conversationId=$conversationParam&workspaceDir=$workspaceParam")
+            .get()
+            .build()
+    }.getOrElse { return null }
+    val call = ai.antigem.data.remote.AgyBridgeService.instance.client.newCall(request)
+    return withTimeoutOrNull(SYSTEM_PROMPT_TIMEOUT_MS) {
+        suspendCancellableCoroutine<String?> { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val prompt = runCatching {
+                        response.use {
+                            if (!it.isSuccessful) return@use null
+                            val body = it.body?.string().orEmpty()
+                            JSONObject(body).optString("systemPrompt").takeIf { p -> p.isNotBlank() }
+                        }
+                    }.getOrNull()
+                    if (continuation.isActive) continuation.resume(prompt)
+                }
+            })
+        }
+    }
+}
 
 @Composable
 fun CustomSystemPromptDialog(
@@ -43,26 +92,12 @@ fun CustomSystemPromptDialog(
     var promptText by remember { mutableStateOf(initialPrompt ?: "") }
     var dynamicServerPrompt by remember { mutableStateOf<String?>(activeSystemPrompt) }
 
-    LaunchedEffect(conversationId, workspaceDir) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                val wsParam = java.net.URLEncoder.encode(workspaceDir ?: "", "UTF-8")
-                val bridgeBase = AuthPreferences.currentBridgeHttpUrl.removeSuffix("/")
-                val urlStr = "$bridgeBase/api/system-prompt?conversationId=${conversationId ?: "active"}&workspaceDir=$wsParam"
-                // the bridge client sends the security header and has timeouts that fit a remote server
-                val request = okhttp3.Request.Builder().url(urlStr).get().build()
-                ai.antigem.data.remote.AgyBridgeService.instance.client.newCall(request).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val body = resp.body?.string().orEmpty()
-                        val json = org.json.JSONObject(body)
-                        val p = json.optString("systemPrompt")
-                        if (p.isNotBlank()) {
-                            dynamicServerPrompt = p
-                        }
-                    }
-                }
-            } catch (e: Exception) {}
-        }
+    LaunchedEffect(conversationId, workspaceDir, activeSystemPrompt) {
+        dynamicServerPrompt = activeSystemPrompt
+        val serverPrompt = fetchServerSystemPrompt(
+            AuthPreferences.currentBridgeHttpUrl.removeSuffix("/"), conversationId, workspaceDir
+        )
+        if (!serverPrompt.isNullOrBlank()) dynamicServerPrompt = serverPrompt
     }
 
     val defaultSystemPrompt = remember(dynamicServerPrompt, conversationId, workspaceDir) {

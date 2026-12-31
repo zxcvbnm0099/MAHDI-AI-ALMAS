@@ -28,7 +28,7 @@ internal object PromptVariables {
     private const val MAX_INSERTED_CHARS = 8192
     private const val MAX_REPLACEMENTS = 64
     private const val MAX_SCRIPTS_PER_SEND = 3
-    private const val MAX_TEMPLATE_CHARS = 32_768
+    internal const val MAX_TEMPLATE_CHARS = 32_768
     private const val SCRIPT_BUDGET_MS = 6000L
 
     private val namePattern = Regex("[a-z][a-z0-9_]{0,31}")
