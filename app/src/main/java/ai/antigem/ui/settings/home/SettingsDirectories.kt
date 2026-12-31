@@ -68,7 +68,7 @@ internal fun SettingsDirectory(
             L.settings.personal.layout to listOf(
                 link(CHAT_HEADER, SettingsHomeIcons.Appearance), link(AGENT_PICKER, SettingsHomeIcons.Agents), link(CHAT_SIDEBAR, SettingsHomeIcons.Sidebar),
                 link(CHAT_JUMP, SettingsHomeIcons.Jump), link(BOTTOM_NAVIGATION, SettingsHomeIcons.BottomBar),
-                link(FLOATING_PILLS, SettingsHomeIcons.Pills)
+                link(FLOATING_PILLS, SettingsHomeIcons.Pills), link(FLOATING_BUBBLE, Icons.Outlined.BubbleChart)
             ),
             L.settings.personal.shortcuts to listOf(
                 link(TEXT_SIZE, SettingsHomeIcons.TextSize), link(NOTIFICATIONS, SettingsHomeIcons.Alerts),

@@ -8,6 +8,9 @@ Use the navigation pills, bottom bar or page overview to switch between chat and
 Open Settings → Chat & navigation → Navigation pills → Main pill & icons. Choose Right edge handle, then pick Half-moon or another shape under Handle design.
 With Page icons only or Two pills selected under Tap action & overview, tap Try handle to open the sample. Tap an icon to highlight it without leaving Settings. Tap Collapse Switcher to see the handle again.
 
+## Floating bubble
+Open Settings → Chat & navigation → Floating bubble. Turn on **Enable floating bubble** and allow **Display over other apps**. Use **Show bubble now** to minimize the app and show the circular app icon. Tap it to open floating chat, drag it to move it, or tap **❌** to close it. Turn the bubble back on here to show it again.
+
 ## Bottom navigation
 Open Settings → Chat & navigation → Bottom navigation. Set Navigation style to Bottom bar or Both. Choose Floating pills to turn the bar off and return to your saved pills. This setting controls the main Android window.
 Under Pinned pages and chats, choose at least three pages. You can pin every available page. Drag the handles to change their order. Try the bottom bar is a local preview.

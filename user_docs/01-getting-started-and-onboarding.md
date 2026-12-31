@@ -138,8 +138,9 @@ Beyond the in-app switcher dock, AntiGem includes an Android system-level **Floa
 - **Permission**: Requires Android's **Display over other apps** permission.
 - **Interactions**:
   - **Drag to Move**: Touch and drag the bubble to reposition it along any edge of the screen.
-  - **Dismiss**: Drag the bubble downward into the **(X)** dismiss target at the bottom center of the screen to close it.
+  - **Dismiss**: Tap **❌** on the bubble to close it. Re-enable it under **Settings → Chat & navigation → Floating bubble**.
   - **Open Floating Chat**: Tap the bubble to open `FloatingChatActivity`, a floating pop-up window containing live chat and terminal sessions without leaving your current app.
+  - **Settings**: Use **Show bubble now** to minimize the app and display the circular app icon immediately.
 
 ---
 

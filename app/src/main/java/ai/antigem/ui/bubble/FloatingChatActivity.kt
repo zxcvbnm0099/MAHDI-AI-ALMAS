@@ -67,6 +67,15 @@ class FloatingChatActivity : SafeComponentActivity() {
         super.onStart()
         ai.antigem.data.local.LocalServerManager.onChatVisible(applicationContext)
         AntiGemService.startForChatScreen(this)
+        FloatingBubbleManager.attach(this)
+        FloatingBubbleManager.setActivityOpen(true)
+        FloatingBubbleManager.setMainAppForeground(false)
+    }
+
+    override fun onStop() {
+        FloatingBubbleManager.setActivityOpen(false)
+        FloatingBubbleManager.setMainAppForeground(false)
+        super.onStop()
     }
 
     @Suppress("DEPRECATION")
@@ -76,6 +85,8 @@ class FloatingChatActivity : SafeComponentActivity() {
         IdeDaemonManager.init(this)
         if (savedInstanceState == null) openRequestedChat(intent)
         PetFloating.attach(this, chatViewModel)
+        FloatingBubbleManager.attach(this)
+        FloatingBubbleManager.setActivityOpen(true)
         enableEdgeToEdge()
         overridePendingTransition(0, 0)
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)

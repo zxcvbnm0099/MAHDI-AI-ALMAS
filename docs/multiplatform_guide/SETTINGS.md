@@ -106,6 +106,7 @@ Proposed groups for [DL10](../device_link_guide/DL10.md) and later capability ph
 | `LANGUAGE_TEXTS` | [24](24.md) | Pending | Pending |
 | `APPEARANCE` | [24](24.md) | Pending | Pending |
 | `FLOATING_PILLS` | [24](24.md) | Pending | Pending |
+| `FLOATING_BUBBLE` | Android host | Pending | Keep on phone, review any portable controls |
 | `PETS` | [36](36.md) | Pending | Pending |
 | `MY_PETS` | [24](24.md) | Pending | Pending |
 | `PET_ADD` | [36](36.md) | Pending | Pending |

@@ -164,6 +164,8 @@ class MainActivity : ComponentActivity() {
         ai.antigem.ui.jarvis.JarvisFloating.attach(this)
         // the pet over other apps (Settings → Pets → Outside AntiGem)
         ai.antigem.ui.components.pet.PetFloating.attach(this, chatViewModel)
+        ai.antigem.ui.bubble.FloatingBubbleManager.attach(this)
+        ai.antigem.ui.bubble.FloatingBubbleManager.setMainAppForeground(true)
         ai.antigem.data.agent.ChatCompletionMonitor.start(application, chatViewModel)
         // notifications and the in-app banner when a chat needs you or finishes (Settings → Agents)
         ai.antigem.data.attention.AgentNotifier.start(application, chatViewModel)
@@ -189,10 +191,14 @@ class MainActivity : ComponentActivity() {
                 androidx.lifecycle.Lifecycle.Event.ON_START -> {
                     ai.antigem.data.voice.VoiceCallLauncher.setAppVisible(true)
                     ai.antigem.data.attention.AttentionHub.setAppVisible(true)
+                    ai.antigem.ui.bubble.FloatingBubbleManager.attach(this@MainActivity)
+                    ai.antigem.ui.bubble.FloatingBubbleManager.setMainAppForeground(true)
+                    ai.antigem.ui.bubble.FloatingBubbleManager.setActivityOpen(false)
                 }
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
                     ai.antigem.data.voice.VoiceCallLauncher.setAppVisible(false)
                     ai.antigem.data.attention.AttentionHub.setAppVisible(false)
+                    ai.antigem.ui.bubble.FloatingBubbleManager.setMainAppForeground(false)
                 }
                 else -> Unit
             }
@@ -1361,6 +1367,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ai.antigem.ui.bubble.FloatingBubbleManager.attach(this)
+        ai.antigem.ui.bubble.FloatingBubbleManager.setMainAppForeground(true)
+        ai.antigem.ui.bubble.FloatingBubbleManager.setActivityOpen(false)
         if (!mainReady) return
         instanceRef = java.lang.ref.WeakReference(this)
         // the app text size was changed in the floating chat's Settings: start again with it

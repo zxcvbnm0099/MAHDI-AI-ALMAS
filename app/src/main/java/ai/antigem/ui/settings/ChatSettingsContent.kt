@@ -158,6 +158,12 @@ internal fun ChatSettingsContent(
                     onSetFloatingSwitcherAutoCollapseSec = vm::setFloatingSwitcherAutoCollapseSec,
                     onResetFloatingSwitcherPosition = vm::resetFloatingSwitcherPosition
                 )
+                FLOATING_BUBBLE -> ai.antigem.ui.settings.chat.FloatingBubbleSettingsPage(
+                    enabled = vm.isFloatingBubbleEnabled.homeValue(),
+                    autoShow = vm.autoShowFloatingBubbleOnMinimize.homeValue(),
+                    onEnabledChange = vm::setFloatingBubbleEnabled,
+                    onAutoShowChange = vm::setAutoShowFloatingBubbleOnMinimize
+                )
                 APP_RESET -> ai.antigem.ui.settings.connections.ResetPage()
                 SERVERS, SERVER_ADDRESSES, SERVER_SSH, SERVER_CONTROL, SERVER_FORWARDS, SERVER_SECURITY, SERVER_PATHS ->
                     ai.antigem.ui.settings.connections.ServerPage(vm, nav, visit, onInstallLocalTools)

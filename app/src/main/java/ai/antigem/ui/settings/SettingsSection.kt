@@ -63,6 +63,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     LANGUAGE_TEXTS({ L.settings.dialog.languageTexts }, { L.settings.dialog.everyTextOfTheAppWith }),
     APPEARANCE({ L.settings.dialog.appearance }, { L.settings.dialog.appearanceSubtitle }),
     FLOATING_PILLS({ L.settings.dialog.navigationPills }, { L.settings.dialog.navigationPillsSubtitle }),
+    FLOATING_BUBBLE({ L.settings.bubble.title }, { L.settings.bubble.subtitle }),
     PETS({ L.pets.settings.title }, { L.pets.settings.subtitle }),
     MY_PETS({ L.pets.settings.collection }, { L.pets.settings.editSubtitle }),
     PET_ADD({ L.pets.settings.add }, { L.pets.settings.addHint }),
@@ -275,7 +276,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
         LANGUAGE_STORE, LANGUAGE_CREATE -> LANGUAGE
         HOME_WIDGETS, HOME_LOOK, HOME_CHATS, HOME_MENU, HOME_SCRIPTS, HOME_TERMINAL, HOME_SECURITY -> HOME_SCREEN
         STEM_BUNDLE, STEM_INSTRUCTIONS -> STEM_RENDERING
-        MESSAGE_QUEUE, AUTO_APPROVE, STEM_RENDERING, FLOATING_PILLS, BOTTOM_NAVIGATION -> CHAT_NAVIGATION
+        MESSAGE_QUEUE, AUTO_APPROVE, STEM_RENDERING, FLOATING_PILLS, FLOATING_BUBBLE, BOTTOM_NAVIGATION -> CHAT_NAVIGATION
         ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL, AGENT_SELECTION -> AGENTS
         SERVERS, CONNECT_PC, GITHUB, GITLAB -> CONNECTIONS
         ADB_CONNECT, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, REA, ANDROID_DEV -> DEVICE_TOOLS

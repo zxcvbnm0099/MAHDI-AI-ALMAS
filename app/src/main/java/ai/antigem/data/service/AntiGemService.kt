@@ -157,6 +157,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
         // A restart after a Recents swipe can deliver onTaskRemoved without onStartCommand.
         serviceScope.launch { PetFloating.attach(this@AntiGemService) }
+        ai.antigem.ui.bubble.FloatingBubbleManager.attach(this@AntiGemService)
         WorkPower.serviceStarted(true)
         serviceScope.launch { WorkPower.status.collect { updateNotification() } }
         observeTerminalSessions()
@@ -225,6 +226,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
     override fun onDestroy() {
         serviceScope.cancel()
+        ai.antigem.ui.bubble.FloatingBubbleManager.detach()
         if (foreground.compareAndSet(this, null)) WorkPower.serviceStarted(false)
 
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
@@ -372,6 +374,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
     private fun actionStopService() {
         BackgroundRecovery.onUserExit(this)
+        ai.antigem.ui.bubble.FloatingBubbleManager.detach()
         Log.d(TAG, "actionStopService: Force-killing all background processes and stopping service")
         WorkPower.serviceStarted(false)
         try {
